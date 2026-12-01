@@ -21,6 +21,8 @@ class AppConfig:
     port: int = 8765
     host: str = "0.0.0.0"
     public_url: Optional[str] = None
+    cloud_url: Optional[str] = None
+    cloud_api_key: Optional[str] = None
     data_dir: Path = DEFAULT_DATA_DIR
 
     @property
@@ -46,6 +48,8 @@ class AppConfig:
             "port": self.port,
             "host": self.host,
             "public_url": self.public_url,
+            "cloud_url": self.cloud_url,
+            "cloud_api_key": self.cloud_api_key,
         }
         self.config_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
@@ -58,6 +62,8 @@ def load_config(data_dir: Optional[Path] = None) -> AppConfig:
 
     env_public_url = os.environ.get("PUBLIC_TUNNEL_URL") or None
     env_api_key = os.environ.get("PAL_API_KEY") or None
+    env_cloud_url = os.environ.get("CLOUD_WORKER_URL") or None
+    env_cloud_api_key = os.environ.get("CLOUD_API_KEY") or None
 
     if config_file.exists():
         raw = json.loads(config_file.read_text(encoding="utf-8"))
@@ -66,6 +72,8 @@ def load_config(data_dir: Optional[Path] = None) -> AppConfig:
             port=int(raw.get("port", 8765)),
             host=str(raw.get("host", "0.0.0.0")),
             public_url=env_public_url or raw.get("public_url") or None,
+            cloud_url=env_cloud_url or raw.get("cloud_url") or None,
+            cloud_api_key=env_cloud_api_key or raw.get("cloud_api_key") or None,
             data_dir=target_dir,
         )
         if not raw.get("api_key"):
@@ -75,6 +83,8 @@ def load_config(data_dir: Optional[Path] = None) -> AppConfig:
     cfg = AppConfig(
         api_key=env_api_key or secrets.token_hex(16),
         public_url=env_public_url,
+        cloud_url=env_cloud_url,
+        cloud_api_key=env_cloud_api_key,
         data_dir=target_dir,
     )
     cfg.save()

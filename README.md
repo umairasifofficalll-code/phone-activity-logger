@@ -17,9 +17,15 @@ Every sync updates **`data/Phone_Activity_Log.xlsx`** with 4 formatted sheets:
 
 ---
 
-## 1. Start the Laptop Server
+## 1. Choose How to Run (24/7 Cloud vs. Laptop-Only)
 
-### Option A: Different Networks (Mobile Data / Outside Wi-Fi — Recommended)
+### Option A: 24/7 Always-On Cloud (Records Even When Laptop Is OFF — Recommended)
+Your phone sends data 24/7 to a free **Cloudflare Workers + D1** edge backend (`cloudflare-worker/`), and your Windows laptop automatically pulls all new records into `data/Phone_Activity_Log.xlsx` whenever it turns on:
+1. Double-click **`scripts\deploy_cloudflare.bat`** — signs into Cloudflare, creates the free D1 database, applies migrations, uploads your API key, and prints your permanent 24/7 URL (`https://phone-activity-logger.<subdomain>.workers.dev/#key=<API_KEY>`).
+2. Double-click **`scripts\install_startup_sync.bat`** — installs a silent Windows Startup background sync (`PhoneActivityCloudSync.vbs`) so `data/Phone_Activity_Log.xlsx` updates automatically every 60 seconds whenever your laptop is powered on (use `scripts\uninstall_startup_sync.bat` to remove it anytime, or `scripts\sync_cloud_to_excel.bat` to run it manually).
+3. Point your Android phone (PWA, Android APK, or MacroDroid) to your `workers.dev` URL!
+
+### Option B: Direct to Laptop Across Different Networks (Cloudflare Tunnel)
 Double-click **`scripts\start_remote_access.bat`**.
 - If `cloudflared` isn't installed yet, it prompts to run:
   ```powershell
@@ -27,13 +33,13 @@ Double-click **`scripts\start_remote_access.bat`**.
   ```
 - It starts the FastAPI backend on port `8765`, opens a secure HTTPS Cloudflare Tunnel (`https://...trycloudflare.com`), updates the server's pairing QR code, and opens `http://127.0.0.1:8765` on your laptop.
 
-### Option B: Permanent Private URL via Tailscale (Optional)
+### Option C: Permanent Private URL via Tailscale (Optional)
 If you prefer a permanent private URL that never changes across restarts:
 1. Install **Tailscale** on both your Windows laptop and your Android phone (sign in with the same account).
 2. Run **`scripts\start_laptop_server.bat`**.
 3. Set `PUBLIC_TUNNEL_URL=http://<your-laptop-tailscale-ip>:8765` or open the laptop's Tailscale IP directly on your phone.
 
-### Option C: Same Wi-Fi Only
+### Option D: Same Wi-Fi Only
 Double-click **`scripts\start_laptop_server.bat`** and scan the QR code from `http://127.0.0.1:8765`.
 
 ---

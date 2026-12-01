@@ -6,6 +6,8 @@ __pycache__/
 data/
 *.xlsx
 *.db
+cloudflare-worker/node_modules/
+cloudflare-worker/.wrangler/
 android-app/.gradle/
 android-app/build/
 android-app/app/build/

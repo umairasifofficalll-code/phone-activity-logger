@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>Phone Activity Logger — Excel Sync</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">📱</div>
+        <div>
+          <h1>Phone Activity Logger</h1>
+          <p class="subtitle">App Usage • Active/Done Tasks • Calls &amp; SMS → Excel</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="connectionBadge" class="badge badge-neutral">Connecting…</span>
+        <button id="offlineQueueBtn" class="btn btn-amber hidden" type="button">
+          Sync Offline (<span id="offlineCount">0</span>)
+        </button>
+        <button id="downloadExcelBtn" class="btn btn-primary" type="button">⬇ Download Excel</button>
+        <button id="rebuildExcelBtn" class="btn btn-ghost" type="button" title="Force regenerate Excel workbook">↻ Rebuild</button>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Primary sections">
+      <button class="tab-btn active" data-tab="overview" type="button">Overview</button>
+      <button class="tab-btn" data-tab="tasks" type="button">Tasks (Active / Done)</button>
+      <button class="tab-btn" data-tab="apps" type="button">App Usage</button>
+      <button class="tab-btn" data-tab="calls" type="button">Calls &amp; SMS</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Auth / API Key Banner (shown if unauthenticated on remote device) -->
+    <section id="authCard" class="card auth-card hidden">
+      <h2>Connect to Laptop Server</h2>
+      <p>Paste your API key or scan the QR code from your laptop's dashboard.</p>
+      <form id="authForm" class="inline-form">
+        <input id="apiKeyInput" type="password" placeholder="Enter API Key…" required />
+        <button class="btn btn-primary" type="submit">Connect</button>
+      </form>
+    </section>
+
+    <!-- Excel Locked Warning -->
+    <div id="excelLockBanner" class="alert alert-warning hidden">
+      <strong>Excel file is currently open on your laptop:</strong>
+      Data is safely saved in SQLite and written to <code>Phone_Activity_Log_latest.xlsx</code>. Close Excel and click <strong>Rebuild</strong> to update the main file.
+    </div>
+
+    <!-- TAB: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">App Sessions</span>
+          <strong class="kpi-value" id="kpiAppSessions">0</strong>
+          <span class="kpi-sub"><span id="kpiScreenTime">0</span> min total</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Active Tasks</span>
+          <strong class="kpi-value text-amber" id="kpiActiveTasks">0</strong>
+          <span class="kpi-sub"><span id="kpiDoneTasks">0</span> done (<span id="kpiRate">0</span>%)</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Phone Calls</span>
+          <strong class="kpi-value" id="kpiTotalCalls">0</strong>
+          <span class="kpi-sub"><span id="kpiCallMins">0</span> min talk time</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">SMS Messages</span>
+          <strong class="kpi-value" id="kpiTotalSms">0</strong>
+          <span class="kpi-sub">Synced from phone</span>
+        </article>
+      </div>
+
+      <!-- Localhost-only Pairing Panel -->
+      <section id="pairingCard" class="card pairing-card hidden">
+        <div class="pairing-grid">
+          <div class="pairing-info">
+            <div class="section-header">
+              <h2>Connect Your Phone (Any Network)</h2>
+              <span id="tunnelBadge" class="badge badge-neutral">LAN Mode</span>
+            </div>
+            <p class="muted">
+              Scan this QR code with your Android phone to open the mobile logger &amp; auto-pair, or copy the pairing URL into the native Android companion app.
+            </p>
+            <div class="field-row">
+              <label>Pairing URL</label>
+              <div class="copy-box">
+                <input id="pairingUrlField" type="text" readonly />
+                <button class="btn btn-secondary" data-copy="pairingUrlField" type="button">Copy</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <label>API Key</label>
+              <div class="copy-box">
+                <input id="pairingKeyField" type="text" readonly />
+                <button class="btn btn-secondary" data-copy="pairingKeyField" type="button">Copy</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <label>Laptop Excel Workbook Path</label>
+              <code id="excelPathText" class="path-box">—</code>
+            </div>
+          </div>
+          <div class="pairing-qr">
+            <img id="pairingQrImg" alt="Phone Pairing QR Code" />
+            <span class="muted small">Scan to pair mobile PWA</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2>Recent Sync Activity</h2>
+          <button id="refreshBtn" class="btn btn-secondary" type="button">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Synced At</th>
+                <th>Source</th>
+                <th>Added / Updated</th>
+                <th>Skipped</th>
+                <th>Client IP</th>
+              </tr>
+            </thead>
+            <tbody id="recentSyncBody">
+              <tr><td colspan="5" class="muted center">No sync events yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB: TASKS -->
+    <section id="tab-tasks" class="tab-panel">
+      <section class="card">
+        <h2>Add Task to Active / Done List</h2>
+        <form id="taskForm" class="form-grid">
+          <input id="taskTitle" type="text" placeholder="What needs to be done or was completed?" required />
+          <input id="taskCategory" type="text" placeholder="Category (e.g., Work, Personal)" value="General" />
+          <select id="taskPriority">
+            <option value="Medium" selected>Priority: Medium</option>
+            <option value="High">Priority: High</option>
+            <option value="Low">Priority: Low</option>
+          </select>
+          <select id="taskStatus">
+            <option value="Active" selected>Status: Active</option>
+            <option value="Done">Status: Done</option>
+          </select>
+          <input id="taskNotes" type="text" placeholder="Optional notes…" class="span-2" />
+          <button class="btn btn-primary" type="submit">+ Save Task to Excel</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2>Tasks Checklist</h2>
+          <div class="filter-group">
+            <button class="chip active" data-task-filter="all" type="button">All</button>
+            <button class="chip" data-task-filter="Active" type="button">Active</button>
+            <button class="chip" data-task-filter="Done" type="button">Done</button>
+          </div>
+        </div>
+        <div id="tasksList" class="tasks-list"></div>
+      </section>
+    </section>
+
+    <!-- TAB: APP USAGE -->
+    <section id="tab-apps" class="tab-panel">
+      <section class="card">
+        <h2>Log App Session Manually</h2>
+        <form id="appForm" class="form-grid">
+          <input id="appName" type="text" placeholder="App Name (e.g., WhatsApp, Chrome)" required />
+          <input id="appPackage" type="text" placeholder="Package (optional)" value="manual.entry" />
+          <input id="appDurationMin" type="number" min="1" step="1" placeholder="Duration (minutes)" required />
+          <input id="appCategory" type="text" placeholder="Category (Social, Productivity)" value="General" />
+          <button class="btn btn-primary" type="submit">+ Log App Usage</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2>Recorded Phone App Sessions</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>App Name</th>
+                <th>Duration</th>
+                <th>Category</th>
+                <th>Device</th>
+              </tr>
+            </thead>
+            <tbody id="appsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB: CALLS & SMS -->
+    <section id="tab-calls" class="tab-panel">
+      <section class="card">
+        <h2>Log Call or SMS Manually</h2>
+        <form id="callForm" class="form-grid">
+          <select id="callType">
+            <option value="call">Phone Call</option>
+            <option value="sms">SMS Message</option>
+          </select>
+          <select id="callDirection">
+            <option value="incoming">Incoming</option>
+            <option value="outgoing">Outgoing</option>
+            <option value="missed">Missed</option>
+          </select>
+          <input id="callContact" type="text" placeholder="Contact Name" />
+          <input id="callNumber" type="text" placeholder="Phone Number" />
+          <input id="callDuration" type="number" min="0" step="1" placeholder="Duration (sec)" value="0" />
+          <input id="callSummary" type="text" placeholder="Notes / SMS preview" />
+          <button class="btn btn-primary" type="submit">+ Log Call / SMS</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2>Call &amp; SMS Activity</h2>
+          <div class="filter-group">
+            <button class="chip active" data-call-filter="all" type="button">All</button>
+            <button class="chip" data-call-filter="call" type="button">Calls</button>
+            <button class="chip" data-call-filter="sms" type="button">SMS</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Type</th>
+                <th>Direction</th>
+                <th>Contact</th>
+                <th>Number</th>
+                <th>Duration</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody id="callsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

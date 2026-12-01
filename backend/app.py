@@ -342,6 +342,15 @@ def create_app(data_dir: Optional[Path] = None) -> FastAPI:
             "excel_path": written,
         }
 
+    @app.get("/api/export/snapshot", dependencies=[Depends(require_api_key)])
+    def export_snapshot() -> dict[str, Any]:
+        return {
+            "exported_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "app_usage": db.list_app_usage(limit=50000),
+            "calls_sms": db.list_calls_sms(limit=50000),
+            "tasks": db.list_tasks(limit=50000),
+        }
+
     @app.get("/api/export/excel", dependencies=[Depends(require_api_key)])
     def download_excel() -> FileResponse:
         _, locked, written = _rebuild_excel()
