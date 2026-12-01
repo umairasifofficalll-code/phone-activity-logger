@@ -3,6 +3,8 @@
  * Records Android App Usage, Active/Done Tasks, and Calls/SMS even when laptop is off.
  */
 
+import { ASSETS_MAP } from "./assets_bundle.js";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
@@ -424,6 +426,14 @@ export default {
     if (!path.startsWith("/api/")) {
       if (env.ASSETS) {
         return env.ASSETS.fetch(request);
+      }
+      const assetKey = path === "/" ? "/index.html" : path;
+      const bundled = ASSETS_MAP[assetKey];
+      if (bundled) {
+        return new Response(bundled.body, {
+          status: 200,
+          headers: { "Content-Type": bundled.contentType },
+        });
       }
       return new Response("Not Found", { status: 404 });
     }

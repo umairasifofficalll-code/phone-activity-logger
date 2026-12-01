@@ -1,6 +1,12 @@
 name = "phone-activity-logger"
 main = "src/index.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-12-01"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
 
 [assets]
 directory = "./public"
@@ -9,4 +15,4 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "phone-activity-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "eb960a42-6399-436a-9bb1-749fb5e82a21"

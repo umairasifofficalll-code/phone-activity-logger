@@ -241,4 +241,13 @@ test("Cloudflare Worker full API parity and D1 deduplication", async () => {
   assert.ok(xml.includes('<Worksheet ss:Name="App_Usage">'));
   assert.ok(xml.includes('<Worksheet ss:Name="Tasks_Done">'));
   assert.ok(xml.includes('<Worksheet ss:Name="Calls_SMS">'));
+
+  // 8. Bundled PWA fallback when env.ASSETS is omitted
+  const noAssetsEnv = { API_KEY: "test-secret-key", DB: env.DB };
+  const htmlResp = await worker.fetch(new Request(`${base}/`), noAssetsEnv);
+  assert.equal(htmlResp.status, 200);
+  assert.ok(htmlResp.headers.get("Content-Type").includes("text/html"));
+  const jsResp = await worker.fetch(new Request(`${base}/static/app.js`), noAssetsEnv);
+  assert.equal(jsResp.status, 200);
+  assert.ok(jsResp.headers.get("Content-Type").includes("application/javascript"));
 });
